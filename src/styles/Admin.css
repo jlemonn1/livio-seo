@@ -1212,6 +1212,22 @@
   flex-shrink: 0;
 }
 
+/* Input validation */
+.admin-input-error {
+  border-color: #f87171 !important;
+}
+
+.admin-input-error:focus {
+  border-color: #ef4444 !important;
+}
+
+.admin-input-error-msg {
+  color: #f87171;
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  display: block;
+}
+
 /* ============== CHARTS ============== */
 .admin-chart {
   background-color: var(--neon-gray);

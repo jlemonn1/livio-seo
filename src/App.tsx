@@ -800,6 +800,16 @@ function ReservationModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
   const [error, setError] = useState('');
   const [token, setToken] = useState('');
   const [qrUrl, setQrUrl] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [shakeFields, setShakeFields] = useState<Record<string, boolean>>({});
+
+  // Resetear errores y shake al abrir
+  useEffect(() => {
+    if (isOpen) {
+      setErrors({});
+      setShakeFields({});
+    }
+  }, [isOpen]);
 
   // Generar QR cuando se obtiene el token
   useEffect(() => {
@@ -810,21 +820,68 @@ function ReservationModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
     }
   }, [token]);
 
+  const clearError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const validate = (): boolean => {
+    console.log('[validate] Validando formulario...');
+    const nextErrors: Record<string, string> = {};
+    if (!form.nombre.trim()) nextErrors.nombre = 'El nombre es obligatorio';
+    if (!form.email.trim()) {
+      nextErrors.email = 'El email es obligatorio';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      nextErrors.email = 'Introduce un email válido';
+    }
+    if (!form.telefono.trim()) nextErrors.telefono = 'El teléfono es obligatorio';
+    if (!form.fecha) nextErrors.fecha = 'Selecciona una fecha';
+    if (!form.hora) nextErrors.hora = 'Selecciona una hora';
+
+    console.log('[validate] Errores encontrados:', nextErrors);
+    setErrors(nextErrors);
+
+    const nextShake: Record<string, boolean> = {};
+    Object.keys(nextErrors).forEach((k) => {
+      nextShake[k] = true;
+    });
+    setShakeFields(nextShake);
+    setTimeout(() => setShakeFields({}), 400);
+
+    return Object.keys(nextErrors).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    console.log('[handleSubmit] Submit pulsado');
     setError('');
 
+    if (!validate()) {
+      console.log('[handleSubmit] Validación fallida, no se envía');
+      return;
+    }
+
+    console.log('[handleSubmit] Validación OK, enviando...');
+    setLoading(true);
     try {
       const data = await crearReserva(form);
+      console.log('[handleSubmit] Reserva creada, token:', data.token);
       setToken(data.token);
       setSuccess(true);
     } catch (err: unknown) {
+      console.error('[handleSubmit] Error:', err);
       if (err && typeof err === 'object' && 'response' in err) {
         const axiosErr = err as { response?: { data?: { message?: string; errors?: Record<string, string> } } };
         if (axiosErr.response?.data?.errors) {
-          const firstError = Object.values(axiosErr.response.data.errors)[0];
-          setError(firstError || t('reservation.validationError'));
+          setErrors(axiosErr.response.data.errors);
+          const nextShake: Record<string, boolean> = {};
+          Object.keys(axiosErr.response.data.errors).forEach((k) => { nextShake[k] = true; });
+          setShakeFields(nextShake);
+          setTimeout(() => setShakeFields({}), 400);
         } else {
           setError(axiosErr.response?.data?.message || t('reservation.createError'));
         }
@@ -889,37 +946,102 @@ function ReservationModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>{t('reservation.fullName')}</label>
-                <input type="text" required value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder={t('reservation.fullNamePlaceholder')} />
-              </div>
-              <div className="form-group">
-                <label>{t('reservation.email')}</label>
-                <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder={t('reservation.emailPlaceholder')} />
-              </div>
-              <div className="form-group">
-                <label>{t('reservation.phone')}</label>
-                <input type="tel" required value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} placeholder={t('reservation.phonePlaceholder')} />
-              </div>
+              <motion.div
+                animate={shakeFields.nombre ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="form-group">
+                  <label>{t('reservation.fullName')}</label>
+                  <input
+                    type="text"
+                    value={form.nombre}
+                    onChange={(e) => { setForm({ ...form, nombre: e.target.value }); clearError('nombre'); }}
+                    placeholder={t('reservation.fullNamePlaceholder')}
+                    className={errors.nombre ? 'input-error' : ''}
+                  />
+                  {errors.nombre && <span className="form-error-msg">{errors.nombre}</span>}
+                </div>
+              </motion.div>
+
+              <motion.div
+                animate={shakeFields.email ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="form-group">
+                  <label>{t('reservation.email')}</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => { setForm({ ...form, email: e.target.value }); clearError('email'); }}
+                    placeholder={t('reservation.emailPlaceholder')}
+                    className={errors.email ? 'input-error' : ''}
+                  />
+                  {errors.email && <span className="form-error-msg">{errors.email}</span>}
+                </div>
+              </motion.div>
+
+              <motion.div
+                animate={shakeFields.telefono ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="form-group">
+                  <label>{t('reservation.phone')}</label>
+                  <input
+                    type="tel"
+                    value={form.telefono}
+                    onChange={(e) => { setForm({ ...form, telefono: e.target.value }); clearError('telefono'); }}
+                    placeholder={t('reservation.phonePlaceholder')}
+                    className={errors.telefono ? 'input-error' : ''}
+                  />
+                  {errors.telefono && <span className="form-error-msg">{errors.telefono}</span>}
+                </div>
+              </motion.div>
+
               <div className="form-group">
                 <label>{t('reservation.referralCode')}</label>
-                <input type="text" value={form.codigoSocioRecomendado} onChange={(e) => setForm({ ...form, codigoSocioRecomendado: e.target.value })} placeholder={t('reservation.referralCodePlaceholder')} />
+                <input
+                  type="text"
+                  value={form.codigoSocioRecomendado}
+                  onChange={(e) => setForm({ ...form, codigoSocioRecomendado: e.target.value })}
+                  placeholder={t('reservation.referralCodePlaceholder')}
+                />
               </div>
-              <div className="form-group">
-                <label>{t('reservation.date')}</label>
-                <DatePicker value={form.fecha} onChange={(v) => setForm({ ...form, fecha: v })} />
-                {form.fecha && <span className="picker-selected-value">{formatDisplayDate(form.fecha)}</span>}
-                {!form.fecha && <span className="picker-hint">{t('reservation.selectDate')}</span>}
-              </div>
-              {form.fecha && (
+
+              <motion.div
+                animate={shakeFields.fecha ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+              >
                 <div className="form-group">
-                  <label>{t('reservation.time')}</label>
-                  <TimePicker value={form.hora} onChange={(v) => setForm({ ...form, hora: v })} />
-                  {form.hora && <span className="picker-selected-value">{form.hora}</span>}
+                  <label>{t('reservation.date')}</label>
+                  <DatePicker
+                    value={form.fecha}
+                    onChange={(v) => { setForm({ ...form, fecha: v }); clearError('fecha'); clearError('hora'); }}
+                  />
+                  {form.fecha && <span className="picker-selected-value">{formatDisplayDate(form.fecha)}</span>}
+                  {!form.fecha && <span className="picker-hint">{t('reservation.selectDate')}</span>}
+                  {errors.fecha && <span className="form-error-msg">{errors.fecha}</span>}
                 </div>
+              </motion.div>
+
+              {form.fecha && (
+                <motion.div
+                  animate={shakeFields.hora ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                  transition={{ duration: 0.4 }}
+                >
+                  <div className="form-group">
+                    <label>{t('reservation.time')}</label>
+                    <TimePicker
+                      value={form.hora}
+                      onChange={(v) => { setForm({ ...form, hora: v }); clearError('hora'); }}
+                    />
+                    {form.hora && <span className="picker-selected-value">{form.hora}</span>}
+                    {errors.hora && <span className="form-error-msg">{errors.hora}</span>}
+                  </div>
+                </motion.div>
               )}
+
               {error && <p style={{ color: '#ff4444', marginBottom: '1rem' }}>{error}</p>}
-              <button type="submit" className="btn-primary form-submit" disabled={loading || !form.fecha || !form.hora}>
+              <button type="submit" className="btn-primary form-submit" disabled={loading}>
                 {loading ? t('reservation.submitting') : t('reservation.submit')}
               </button>
             </form>

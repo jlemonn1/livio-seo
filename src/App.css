@@ -730,6 +730,29 @@
   border-color: var(--neon-green);
 }
 
+.form-group input.input-error {
+  border-color: #f87171;
+}
+
+.form-group input.input-error:focus {
+  border-color: #ef4444;
+}
+
+.form-error-msg {
+  color: #f87171;
+  font-size: 0.8rem;
+  margin-top: 0.35rem;
+  display: block;
+}
+
+.picker-calendar.error {
+  border-color: #f87171;
+}
+
+.picker-time.error {
+  border-color: #f87171;
+}
+
 .form-group-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

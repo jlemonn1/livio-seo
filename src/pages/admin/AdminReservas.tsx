@@ -562,26 +562,73 @@ function CrearReservaModal({
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [shakeFields, setShakeFields] = useState<Record<string, boolean>>({});
+
+  const clearError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const validate = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+    if (!nombre.trim()) nextErrors.nombre = 'El nombre es obligatorio';
+    if (!email.trim()) {
+      nextErrors.email = 'El email es obligatorio';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.email = 'Introduce un email válido';
+    }
+    if (!telefono.trim()) nextErrors.telefono = 'El teléfono es obligatorio';
+    if (!fecha) nextErrors.fecha = 'Selecciona una fecha';
+    if (!hora) nextErrors.hora = 'Selecciona una hora';
+
+    setErrors(nextErrors);
+
+    const nextShake: Record<string, boolean> = {};
+    Object.keys(nextErrors).forEach((k) => {
+      nextShake[k] = true;
+    });
+    setShakeFields(nextShake);
+    setTimeout(() => setShakeFields({}), 400);
+
+    return Object.keys(nextErrors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
+
     setSaving(true);
-    setError('');
     try {
       await crearReserva({ nombre, email, telefono, fecha, hora, codigoSocioRecomendado });
       toast('success', 'Reserva creada correctamente');
       onCreated();
       onClose();
+      setNombre('');
+      setEmail('');
+      setTelefono('');
+      setCodigoSocioRecomendado('');
+      setFecha('');
+      setHora('');
+      setErrors({});
     } catch (err: unknown) {
       const msg = err && typeof err === 'object' && 'response' in err
         ? (err as { response?: { data?: { message?: string; errors?: Record<string, string> } } }).response?.data
         : null;
       if (msg?.errors) {
-        setError(Object.values(msg.errors)[0] || 'Error de validacion');
+        setErrors(msg.errors);
+        const nextShake: Record<string, boolean> = {};
+        Object.keys(msg.errors).forEach((k) => { nextShake[k] = true; });
+        setShakeFields(nextShake);
       } else {
-        setError(msg?.message || 'Error al crear la reserva');
+        setErrors({ general: msg?.message || 'Error al crear la reserva' });
+        setShakeFields({ general: true });
       }
+      setTimeout(() => setShakeFields({}), 400);
     } finally {
       setSaving(false);
     }
@@ -611,77 +658,114 @@ function CrearReservaModal({
               </button>
             </div>
             <form onSubmit={handleSubmit} className="admin-modal-body">
-              {error && (
+              {errors.general && (
                 <div className="admin-form-error">
                   <AlertCircle />
-                  {error}
+                  {errors.general}
                 </div>
               )}
-              <div className="admin-input-icon-wrapper">
-                <User className="admin-input-icon" />
-                <input
-                  type="text"
-                  required
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Nombre completo"
-                  className="admin-input admin-input-with-left-icon"
-                />
+              <motion.div
+                animate={shakeFields.nombre ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+                style={{ marginBottom: '1rem' }}
+              >
+                <div className="admin-input-icon-wrapper">
+                  <User className="admin-input-icon" />
+                  <input
+                    type="text"
+                    value={nombre}
+                    onChange={(e) => { setNombre(e.target.value); clearError('nombre'); }}
+                    placeholder="Nombre completo"
+                    className={`admin-input admin-input-with-left-icon ${errors.nombre ? 'admin-input-error' : ''}`}
+                  />
+                </div>
+                {errors.nombre && <span className="admin-input-error-msg">{errors.nombre}</span>}
+              </motion.div>
+
+              <motion.div
+                animate={shakeFields.email ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+                style={{ marginBottom: '1rem' }}
+              >
+                <div className="admin-input-icon-wrapper">
+                  <Mail className="admin-input-icon" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); clearError('email'); }}
+                    placeholder="Email"
+                    className={`admin-input admin-input-with-left-icon ${errors.email ? 'admin-input-error' : ''}`}
+                  />
+                </div>
+                {errors.email && <span className="admin-input-error-msg">{errors.email}</span>}
+              </motion.div>
+
+              <motion.div
+                animate={shakeFields.telefono ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                transition={{ duration: 0.4 }}
+                style={{ marginBottom: '1rem' }}
+              >
+                <div className="admin-input-icon-wrapper">
+                  <Phone className="admin-input-icon" />
+                  <input
+                    type="tel"
+                    value={telefono}
+                    onChange={(e) => { setTelefono(e.target.value); clearError('telefono'); }}
+                    placeholder="Telefono (+34600000000)"
+                    className={`admin-input admin-input-with-left-icon ${errors.telefono ? 'admin-input-error' : ''}`}
+                  />
+                </div>
+                {errors.telefono && <span className="admin-input-error-msg">{errors.telefono}</span>}
+              </motion.div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <div className="admin-input-icon-wrapper">
+                  <User className="admin-input-icon" />
+                  <input
+                    type="text"
+                    value={codigoSocioRecomendado}
+                    onChange={(e) => setCodigoSocioRecomendado(e.target.value)}
+                    placeholder="Código de Socio Recomendado (Opcional)"
+                    className="admin-input admin-input-with-left-icon"
+                  />
+                </div>
               </div>
-              <div className="admin-input-icon-wrapper">
-                <Mail className="admin-input-icon" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email"
-                  className="admin-input admin-input-with-left-icon"
-                />
-              </div>
-              <div className="admin-input-icon-wrapper">
-                <Phone className="admin-input-icon" />
-                <input
-                  type="tel"
-                  required
-                  value={telefono}
-                  onChange={(e) => setTelefono(e.target.value)}
-                  placeholder="Telefono (+34600000000)"
-                  className="admin-input admin-input-with-left-icon"
-                />
-              </div>
-              <div className="admin-input-icon-wrapper">
-                <User className="admin-input-icon" />
-                <input
-                  type="text"
-                  value={codigoSocioRecomendado}
-                  onChange={(e) => setCodigoSocioRecomendado(e.target.value)}
-                  placeholder="Código de Socio Recomendado (Opcional)"
-                  className="admin-input admin-input-with-left-icon"
-                />
-              </div>
+
               <div className="admin-form-row">
-                <div className="admin-form-group" style={{ marginBottom: 0 }}>
+                <motion.div
+                  animate={shakeFields.fecha ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="admin-form-group"
+                  style={{ marginBottom: 0, ...(fecha ? {} : { gridColumn: '1 / -1' }) }}
+                >
                   <label style={{ fontSize: '0.75rem' }}>Fecha</label>
                   <input
                     type="date"
-                    required
                     value={fecha}
-                    onChange={(e) => setFecha(e.target.value)}
-                    className="admin-input"
+                    onChange={(e) => { setFecha(e.target.value); clearError('fecha'); clearError('hora'); }}
+                    className={`admin-input ${errors.fecha ? 'admin-input-error' : ''}`}
                   />
-                </div>
-                <div className="admin-form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontSize: '0.75rem' }}>Hora</label>
-                  <input
-                    type="time"
-                    required
-                    value={hora}
-                    onChange={(e) => setHora(e.target.value)}
-                    className="admin-input"
-                  />
-                </div>
+                  {errors.fecha && <span className="admin-input-error-msg">{errors.fecha}</span>}
+                </motion.div>
+                {fecha && (
+                  <motion.div
+                    animate={shakeFields.hora ? { x: [0, -6, 6, -6, 6, 0] } : { x: 0 }}
+                    transition={{ duration: 0.4 }}
+                    className="admin-form-group"
+                    style={{ marginBottom: 0 }}
+                  >
+                    <label style={{ fontSize: '0.75rem' }}>Hora</label>
+                    <input
+                      type="time"
+                      value={hora}
+                      onChange={(e) => { setHora(e.target.value); clearError('hora'); }}
+                      className={`admin-input ${errors.hora ? 'admin-input-error' : ''}`}
+                    />
+                    {errors.hora && <span className="admin-input-error-msg">{errors.hora}</span>}
+                  </motion.div>
+                )}
               </div>
+
               <div className="admin-form-row" style={{ marginTop: '0.5rem' }}>
                 <button
                   type="button"
