@@ -148,6 +148,9 @@
     "July", "August", "September", "October", "November", "December"
   ],
   "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  "whatsapp": {
+    "button": "Chat on WhatsApp"
+  },
   "languageSelector": {
     "label": "Language"
   },
