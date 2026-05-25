@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import QRCode from 'qrcode';
 import { crearReserva } from './services/api';
 import LanguageSelector from './components/LanguageSelector';
+import AnimatedLogo from './components/AnimatedLogo';
 import './App.css';
 
 const IMAGES = {
@@ -274,14 +275,14 @@ function Hero({ onReserve, heroRef }: { onReserve: () => void; heroRef?: React.R
           </div>
         </motion.div>
         
-        <motion.h1 
-          className="hero-title"
+        <motion.div 
+          className="hero-logo-wrapper"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.4 }}
         >
-          <img src={IMAGES.logo} alt="District420" />
-        </motion.h1>
+          <AnimatedLogo version={1} size={280} />
+        </motion.div>
         
         <motion.p 
           className="hero-subtitle"
