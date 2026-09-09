@@ -46,6 +46,7 @@ export const getReservas = async (fecha?: string, page = 0, size = 20): Promise<
       ...(fecha ? { fecha } : {}),
       page,
       size,
+      sort: 'fecha,desc',
     },
   });
   return response.data;
