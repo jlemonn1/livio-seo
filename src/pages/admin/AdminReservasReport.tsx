@@ -32,59 +32,6 @@ type DateRange = {
   fechaFin: string
 }
 
-function escapeHtml(value: string | number | null | undefined) {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[character] ?? character)
-}
-
-function createPdfDocument(range: DateRange, reservations: Reserva[]) {
-  const documentElement = document.createElement('section')
-  const rows = reservations.map((reserva) => {
-    const status = reserva.cancelada ? 'Cancelada' : reserva.qrUsado ? 'Usada' : 'Activa'
-    return `<tr>
-      <td>${escapeHtml(reserva.nombre)}</td>
-      <td>${escapeHtml(reserva.fecha)}</td>
-      <td>${escapeHtml(reserva.hora?.slice(0, 5))}</td>
-      <td>${escapeHtml(reserva.email)}</td>
-      <td>${escapeHtml(reserva.telefono)}</td>
-      <td>${escapeHtml(status)}</td>
-      <td>${escapeHtml(reserva.codigoSocioRecomendado || '—')}</td>
-    </tr>`
-  }).join('')
-
-  documentElement.innerHTML = `
-    <style>
-      .pdf-reservations { width: 1100px; padding: 28px; color: #172019; background: #fff; font-family: Arial, sans-serif; }
-      .pdf-reservations h1 { margin: 0 0 8px; color: #163d22; font-size: 24px; }
-      .pdf-reservations p { margin: 0 0 20px; color: #526157; font-size: 12px; }
-      .pdf-reservations table { width: 100%; border-collapse: collapse; font-size: 10px; }
-      .pdf-reservations th { padding: 9px 7px; color: #fff; background: #215b31; text-align: left; }
-      .pdf-reservations td { padding: 8px 7px; border-bottom: 1px solid #dce5de; overflow-wrap: anywhere; }
-      .pdf-reservations tr { page-break-inside: avoid; }
-      .pdf-reservations .pdf-count { margin-top: 16px; font-size: 11px; }
-    </style>
-    <div class="pdf-reservations">
-      <h1>Reservas</h1>
-      <p>Periodo: ${escapeHtml(range.fechaInicio)} — ${escapeHtml(range.fechaFin)}</p>
-      <table>
-        <thead><tr><th>Nombre</th><th>Fecha</th><th>Hora</th><th>Email</th><th>Teléfono</th><th>Estado</th><th>Código de socio</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <p class="pdf-count">Total: ${reservations.length} ${reservations.length === 1 ? 'reserva' : 'reservas'}</p>
-    </div>`
-  documentElement.style.position = 'fixed'
-  documentElement.style.left = '0'
-  documentElement.style.top = '0'
-  documentElement.style.zIndex = '-1'
-  documentElement.style.pointerEvents = 'none'
-  return documentElement
-}
-
 async function getErrorMessage(response: Response) {
   try {
     const body = await response.json()
@@ -221,22 +168,53 @@ function AdminReservasPage() {
     setExportingPdf(true)
     setError('')
     try {
-      const pdfElement = createPdfDocument(appliedRange, filteredReservations)
-      document.body.appendChild(pdfElement)
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ])
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const margin = 10
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
       const filename = `reservas-${appliedRange.fechaInicio}-a-${appliedRange.fechaFin}.pdf`
-      try {
-        const { default: html2pdf } = await import('html2pdf.js')
-        await html2pdf().set({
-          margin: [8, 8, 8, 8],
-          filename,
-          image: { type: 'jpeg', quality: 0.96 },
-          html2canvas: { scale: 1, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1156 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-          enableLinks: true,
-        }).from(pdfElement).save()
-      } finally {
-        pdfElement.remove()
+
+      autoTable(pdf, {
+        head: [['Nombre', 'Fecha', 'Hora', 'Email', 'Teléfono', 'Estado', 'Código de socio']],
+        body: filteredReservations.map((reserva) => [
+          reserva.nombre || '',
+          reserva.fecha?.slice(0, 10) || '',
+          reserva.hora?.slice(0, 5) || '',
+          reserva.email || '',
+          reserva.telefono || '',
+          reserva.cancelada ? 'Cancelada' : reserva.qrUsado ? 'Usada' : 'Activa',
+          reserva.codigoSocioRecomendado || '—',
+        ]),
+        startY: 28,
+        margin: { top: 28, right: margin, bottom: 14, left: margin },
+        styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
+        headStyles: { fillColor: [33, 91, 49], textColor: 255, fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [244, 248, 245] },
+        rowPageBreak: 'avoid',
+        willDrawPage: () => {
+          pdf.setTextColor(22, 61, 34)
+          pdf.setFontSize(16)
+          pdf.text('Reservas', margin, 14)
+          pdf.setTextColor(82, 97, 87)
+          pdf.setFontSize(9)
+          pdf.text(`Periodo: ${appliedRange.fechaInicio} — ${appliedRange.fechaFin}`, margin, 21)
+        },
+      })
+
+      const totalPdfPages = pdf.getNumberOfPages()
+      for (let pageIndex = 1; pageIndex <= totalPdfPages; pageIndex += 1) {
+        pdf.setPage(pageIndex)
+        pdf.setTextColor(82, 97, 87)
+        pdf.setFontSize(8)
+        pdf.text(`Total: ${filteredReservations.length} reservas`, margin, pageHeight - 6)
+        pdf.text(`Página ${pageIndex} de ${totalPdfPages}`, pageWidth - margin, pageHeight - 6, { align: 'right' })
       }
+
+      pdf.save(filename)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No se pudo generar el PDF.')
     } finally {
