@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar, Search, QrCode, X,
@@ -881,6 +882,9 @@ export default function AdminReservas() {
           <p className="admin-page-subtitle">{totalElements} reservas en total</p>
         </div>
         <div className="admin-page-actions">
+          <Link to="/admin/reservas/reporte" className="admin-btn admin-btn-secondary">
+            Reporte PDF
+          </Link>
           <button onClick={() => setCrearOpen(true)} className="admin-btn admin-btn-primary">
             <Plus className="admin-btn-icon" />
             Nueva

@@ -1,0 +1,78 @@
+.admin-page {
+  --admin-bg: #0b100d;
+  --admin-panel: #111a14;
+  --admin-border: #26382b;
+  --admin-green: #54d879;
+  --admin-muted: #9cad9f;
+  min-height: 100vh;
+  padding: 48px max(24px, calc((100vw - 1200px) / 2));
+  background: radial-gradient(ellipse at 15% 0%, #14261a 0, var(--admin-bg) 55%);
+  color: #f2f7f3;
+  font-family: Arial, sans-serif;
+}
+
+.admin-page * { box-sizing: border-box; }
+.admin-page h1, .admin-page h2, .admin-page p { margin-top: 0; }
+.admin-page h1 { margin-bottom: 0; font-size: clamp(2rem, 5vw, 2.8rem); }
+.admin-page h2 { margin-bottom: 8px; font-size: 1.15rem; }
+.admin-page p { color: var(--admin-muted); }
+
+.admin-topbar, .admin-panel-heading, .reservations-summary, .admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.admin-topbar { margin-bottom: 30px; }
+.admin-eyebrow { display: block; margin-bottom: 8px; color: var(--admin-green); font-size: .75rem; font-weight: 700; letter-spacing: .14em; }
+.admin-panel { margin-bottom: 22px; padding: 24px; border: 1px solid var(--admin-border); border-radius: 14px; background: rgba(17, 26, 20, .94); box-shadow: 0 18px 55px #0003; }
+.admin-panel-heading p { margin-bottom: 0; }
+.date-filter-form { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-top: 22px; }
+.date-filter-field { display: grid; gap: 8px; min-width: 220px; }
+.admin-page label { color: #dce8df; font-size: .9rem; font-weight: 600; }
+.admin-page input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #35483a; border-radius: 8px; outline: none; background: #0a110c; color: #f2f7f3; font: inherit; color-scheme: dark; }
+.admin-page input:focus { border-color: var(--admin-green); box-shadow: 0 0 0 3px #54d87924; }
+.date-filter-actions { display: flex; gap: 10px; }
+.admin-primary-button, .admin-secondary-button { min-height: 42px; padding: 10px 16px; border: 1px solid transparent; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; transition: .15s ease; }
+.admin-primary-button { background: var(--admin-green); color: #07110a; }
+.admin-primary-button:hover:not(:disabled) { background: #75ed95; }
+.admin-secondary-button { border-color: #35483a; background: #17221a; color: #e2ebe4; }
+.admin-secondary-button:hover:not(:disabled) { border-color: var(--admin-green); }
+.admin-page button:disabled { cursor: not-allowed; opacity: .48; }
+.admin-error { margin: 14px 0 0; color: #ff9a9a !important; }
+.reservations-panel { padding-bottom: 16px; }
+.reservations-summary { margin-bottom: 18px; }
+.reservations-summary h2 { margin: 0; }
+.reservations-summary-actions { display: flex; align-items: center; gap: 14px; }
+.reservations-summary span { color: var(--admin-muted); font-size: .9rem; }
+.reservations-table-wrap { overflow-x: auto; }
+.reservations-table { width: 100%; border-collapse: collapse; text-align: left; }
+.reservations-table th, .reservations-table td { padding: 14px 12px; border-bottom: 1px solid #253329; white-space: nowrap; }
+.reservations-table th { color: var(--admin-muted); font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; }
+.reservations-table td { font-size: .9rem; }
+.reservation-status { display: inline-flex; padding: 5px 9px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
+.reservation-status.is-active { background: #173c26; color: #75ed95; }
+.reservation-status.is-used { background: #1c344b; color: #93c9ff; }
+.reservation-status.is-cancelled { background: #452328; color: #ff9a9a; }
+.admin-empty-state { padding: 34px 0 18px; text-align: center; }
+.admin-pagination { justify-content: center; margin-top: 20px; color: var(--admin-muted); }
+.admin-login-page { display: grid; place-items: center; }
+.admin-login-card { width: min(100%, 420px); padding: 32px; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-panel); box-shadow: 0 18px 55px #0005; }
+.admin-login-card h1 { margin-bottom: 10px; font-size: 2rem; }
+.admin-login-card > p { margin-bottom: 24px; }
+.admin-login-card label { display: block; margin: 16px 0 8px; }
+.admin-login-card .admin-primary-button { width: 100%; margin-top: 20px; }
+
+@media (max-width: 640px) {
+  .admin-page { padding: 28px 16px; }
+  .admin-topbar { align-items: flex-start; }
+  .admin-panel { padding: 18px; }
+  .reservations-summary { align-items: flex-start; flex-direction: column; }
+  .reservations-summary-actions { width: 100%; justify-content: space-between; }
+  .date-filter-field { min-width: 100%; }
+  .date-filter-actions { width: 100%; }
+  .date-filter-actions button { flex: 1; }
+  .admin-pagination { gap: 10px; font-size: .85rem; }
+  .admin-pagination .admin-secondary-button { padding: 9px 10px; }
+}

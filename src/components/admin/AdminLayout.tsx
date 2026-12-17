@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Leaf, LayoutDashboard, CalendarDays, LogOut, Menu, X } from 'lucide-react';
+import { Leaf, LayoutDashboard, CalendarDays, FileText, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import '../../styles/Admin.css';
 
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/admin/reservas', label: 'Reservas', icon: CalendarDays },
+  { path: '/admin/reservas/reporte', label: 'Reporte PDF', icon: FileText },
 ];
 
 export default function AdminLayout() {
