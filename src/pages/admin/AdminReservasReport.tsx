@@ -6,7 +6,7 @@ import './AdminReservasReport.css'
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'https://landingweed.178.104.112.97.nip.io/api').replace(/\/$/, '')
 const TOKEN_STORAGE_KEY = 'adminToken'
 const PAGE_SIZE = 20
-const EXPORT_PAGE_SIZE = 2000
+const API_PAGE_SIZE = 500
 
 type Reserva = {
   id: number
@@ -78,9 +78,10 @@ function createPdfDocument(range: DateRange, reservations: Reserva[]) {
       <p class="pdf-count">Total: ${reservations.length} ${reservations.length === 1 ? 'reserva' : 'reservas'}</p>
     </div>`
   documentElement.style.position = 'fixed'
-  documentElement.style.left = '-12000px'
+  documentElement.style.left = '0'
   documentElement.style.top = '0'
   documentElement.style.zIndex = '-1'
+  documentElement.style.pointerEvents = 'none'
   return documentElement
 }
 
@@ -98,7 +99,7 @@ function AdminReservasPage() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY) ?? '')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [page, setPage] = useState<ReservaPage | null>(null)
+  const [reservations, setReservations] = useState<Reserva[]>([])
   const [pageNumber, setPageNumber] = useState(0)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -112,29 +113,49 @@ function AdminReservasPage() {
 
     setLoading(true)
     setError('')
-    const params = new URLSearchParams({ page: String(pageNumber), size: String(PAGE_SIZE), sort: 'fecha,asc' })
-    if (appliedRange) {
-      params.set('fechaInicio', appliedRange.fechaInicio)
-      params.set('fechaFin', appliedRange.fechaFin)
-    }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/admin/reservas?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (response.status === 401 || response.status === 403) {
-        localStorage.removeItem(TOKEN_STORAGE_KEY)
-        setToken('')
-        throw new Error('La sesión ha caducado. Inicia sesión de nuevo.')
+      const fetchPage = async (pageIndex: number): Promise<ReservaPage> => {
+        const params = new URLSearchParams({
+          page: String(pageIndex),
+          size: String(API_PAGE_SIZE),
+          sort: 'fecha,asc',
+        })
+        const response = await fetch(`${API_BASE_URL}/admin/reservas?${params}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem(TOKEN_STORAGE_KEY)
+          setToken('')
+          throw new Error('La sesión ha caducado. Inicia sesión de nuevo.')
+        }
+        if (!response.ok) throw new Error(await getErrorMessage(response))
+
+        const result = await response.json() as ReservaPage
+        if (!Array.isArray(result.content)) throw new Error('La respuesta de reservas no tiene un formato válido.')
+        return result
       }
-      if (!response.ok) throw new Error(await getErrorMessage(response))
-      setPage(await response.json() as ReservaPage)
+
+      const firstPage = await fetchPage(0)
+      const allReservations = [...firstPage.content]
+      const totalPages = Math.max(1, firstPage.totalPages || 1)
+
+      for (let batchStart = 1; batchStart < totalPages; batchStart += 5) {
+        const batchEnd = Math.min(batchStart + 5, totalPages)
+        const pages = await Promise.all(
+          Array.from({ length: batchEnd - batchStart }, (_, index) => fetchPage(batchStart + index)),
+        )
+        pages.forEach((result) => allReservations.push(...result.content))
+      }
+
+      setReservations(allReservations)
+      setPageNumber(0)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No se pudieron cargar las reservas.')
     } finally {
       setLoading(false)
     }
-  }, [appliedRange, pageNumber, token])
+  }, [token])
 
   useEffect(() => {
     void loadReservations()
@@ -185,43 +206,22 @@ function AdminReservasPage() {
     setError('')
   }
 
+  const filteredReservations = appliedRange
+    ? reservations.filter((reserva) => {
+      const reservationDate = reserva.fecha?.slice(0, 10)
+      return reservationDate >= appliedRange.fechaInicio && reservationDate <= appliedRange.fechaFin
+    })
+    : reservations
+  const totalPages = Math.ceil(filteredReservations.length / PAGE_SIZE)
+  const visibleReservations = filteredReservations.slice(pageNumber * PAGE_SIZE, (pageNumber + 1) * PAGE_SIZE)
+
   async function exportFilteredReservations() {
-    if (!appliedRange || !page || page.totalElements === 0 || exportingPdf) return
+    if (!appliedRange || filteredReservations.length === 0 || exportingPdf) return
 
     setExportingPdf(true)
     setError('')
     try {
-      const fetchExportPage = async (pageIndex: number) => {
-        const params = new URLSearchParams({
-          page: String(pageIndex),
-          size: String(EXPORT_PAGE_SIZE),
-          sort: 'fecha,asc',
-          fechaInicio: appliedRange.fechaInicio,
-          fechaFin: appliedRange.fechaFin,
-        })
-        const response = await fetch(`${API_BASE_URL}/api/admin/reservas?${params}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem(TOKEN_STORAGE_KEY)
-          setToken('')
-          throw new Error('La sesión ha caducado. Inicia sesión de nuevo.')
-        }
-        if (!response.ok) throw new Error(await getErrorMessage(response))
-        return await response.json() as ReservaPage
-      }
-
-      const firstPage = await fetchExportPage(0)
-      const allReservations = [...firstPage.content]
-      for (let batchStart = 1; batchStart < firstPage.totalPages; batchStart += 5) {
-        const batchEnd = Math.min(batchStart + 5, firstPage.totalPages)
-        const remainingPages = await Promise.all(
-          Array.from({ length: batchEnd - batchStart }, (_, index) => fetchExportPage(batchStart + index)),
-        )
-        remainingPages.forEach((result) => allReservations.push(...result.content))
-      }
-
-      const pdfElement = createPdfDocument(appliedRange, allReservations)
+      const pdfElement = createPdfDocument(appliedRange, filteredReservations)
       document.body.appendChild(pdfElement)
       const filename = `reservas-${appliedRange.fechaInicio}-a-${appliedRange.fechaFin}.pdf`
       try {
@@ -230,7 +230,7 @@ function AdminReservasPage() {
           margin: [8, 8, 8, 8],
           filename,
           image: { type: 'jpeg', quality: 0.96 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          html2canvas: { scale: 1, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1156 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
           enableLinks: true,
         }).from(pdfElement).save()
@@ -304,12 +304,15 @@ function AdminReservasPage() {
         <div className="reservations-summary">
           <h2>{appliedRange ? `Reservas del ${appliedRange.fechaInicio} al ${appliedRange.fechaFin}` : 'Todas las reservas'}</h2>
           <div className="reservations-summary-actions">
-            {page && <span>{page.totalElements} {page.totalElements === 1 ? 'reserva' : 'reservas'}</span>}
+            <span>{filteredReservations.length} {filteredReservations.length === 1 ? 'reserva' : 'reservas'}</span>
+            <button className="admin-secondary-button" type="button" onClick={() => void loadReservations()} disabled={loading || exportingPdf}>
+              {loading ? 'Cargando…' : 'Actualizar'}
+            </button>
             <button
               className="admin-primary-button"
               type="button"
               onClick={() => void exportFilteredReservations()}
-              disabled={!appliedRange || !page || page.totalElements === 0 || loading || exportingPdf}
+              disabled={!appliedRange || filteredReservations.length === 0 || loading || exportingPdf}
               title={!appliedRange ? 'Aplica un intervalo de fechas para generar el PDF' : undefined}
             >
               {exportingPdf ? 'Generando PDF…' : 'Descargar PDF'}
@@ -317,15 +320,16 @@ function AdminReservasPage() {
           </div>
         </div>
         {loading && <p className="admin-empty-state">Cargando reservas…</p>}
-        {!loading && page && page.content.length === 0 && <p className="admin-empty-state">No hay reservas para mostrar.</p>}
-        {!loading && page && page.content.length > 0 && (
+        {!loading && reservations.length === 0 && !error && <p className="admin-empty-state">No hay reservas para mostrar.</p>}
+        {!loading && reservations.length > 0 && filteredReservations.length === 0 && <p className="admin-empty-state">No hay reservas en el intervalo seleccionado.</p>}
+        {!loading && visibleReservations.length > 0 && (
           <div className="reservations-table-wrap">
             <table className="reservations-table">
               <thead>
                 <tr><th>Nombre</th><th>Fecha</th><th>Hora</th><th>Email</th><th>Teléfono</th><th>Estado</th></tr>
               </thead>
               <tbody>
-                {page.content.map((reserva) => (
+                {visibleReservations.map((reserva) => (
                   <tr key={reserva.id}>
                     <td data-label="Nombre">{reserva.nombre}</td>
                     <td data-label="Fecha">{reserva.fecha}</td>
@@ -341,11 +345,11 @@ function AdminReservasPage() {
             </table>
           </div>
         )}
-        {page && page.totalPages > 1 && (
+        {totalPages > 1 && (
           <nav className="admin-pagination" aria-label="Paginación de reservas">
-            <button className="admin-secondary-button" type="button" onClick={() => setPageNumber((current) => Math.max(0, current - 1))} disabled={page.number === 0 || loading}>Anterior</button>
-            <span>Página {page.number + 1} de {page.totalPages}</span>
-            <button className="admin-secondary-button" type="button" onClick={() => setPageNumber((current) => current + 1)} disabled={page.number + 1 >= page.totalPages || loading}>Siguiente</button>
+            <button className="admin-secondary-button" type="button" onClick={() => setPageNumber((current) => Math.max(0, current - 1))} disabled={pageNumber === 0 || loading}>Anterior</button>
+            <span>Página {pageNumber + 1} de {totalPages}</span>
+            <button className="admin-secondary-button" type="button" onClick={() => setPageNumber((current) => current + 1)} disabled={pageNumber + 1 >= totalPages || loading}>Siguiente</button>
           </nav>
         )}
       </section>
